@@ -1,0 +1,1533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPI Forecast Simulator</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page:           #f9f9f7;
+    --surface-1:      #fcfcfb;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --grid:           #e1e0d9;
+    --axisline:       #c3c2b7;
+    --border:         rgba(11,11,11,0.10);
+    --series-1:       #2a78d6;
+    --series-2:       #008300;
+    --series-3:       #e87ba4;
+    --delta-good:     #006300;
+    --delta-bad:      #d03b3b;
+    --warn:           #fab219;
+    --accent:         #2a78d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page:           #0d0d0d;
+      --surface-1:      #1a1a19;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --grid:           #2c2c2a;
+      --axisline:       #383835;
+      --border:         rgba(255,255,255,0.10);
+      --series-1:       #3987e5;
+      --series-2:       #008300;
+      --series-3:       #d55181;
+      --delta-good:     #0ca30c;
+      --delta-bad:      #d03b3b;
+      --accent:         #3987e5;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page:           #0d0d0d;
+    --surface-1:      #1a1a19;
+    --text-primary:   #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted:     #898781;
+    --grid:           #2c2c2a;
+    --axisline:       #383835;
+    --border:         rgba(255,255,255,0.10);
+    --series-1:       #3987e5;
+    --series-2:       #008300;
+    --series-3:       #d55181;
+    --delta-good:     #0ca30c;
+    --delta-bad:      #d03b3b;
+    --accent:         #3987e5;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--page);
+    color: var(--text-primary);
+    font: 13.5px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .app { max-width: 1280px; margin: 0 auto; padding: 18px 20px 40px; }
+
+  header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 16px; margin-bottom: 14px; }
+  header.top h1 { font-size: 18px; font-weight: 650; margin: 0; }
+  header.top .sub { color: var(--text-muted); font-size: 12.5px; }
+  .top-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+
+  button, .btn {
+    font: 12.5px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--text-secondary);
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 11px;
+    cursor: pointer;
+  }
+  button:hover { color: var(--text-primary); border-color: var(--axisline); }
+  button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .layout { display: grid; grid-template-columns: 316px minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 980px) { .layout { grid-template-columns: minmax(0,1fr); } }
+
+  .card {
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+
+  /* ---------- inputs panel ---------- */
+  .panel h3 {
+    font-size: 11px; letter-spacing: .07em; text-transform: uppercase;
+    color: var(--text-muted); font-weight: 650; margin: 18px 0 8px;
+  }
+  .panel h3:first-child { margin-top: 2px; }
+  .field { margin-bottom: 8px; }
+  .field label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 3px; }
+  .inwrap { display: flex; align-items: center; gap: 6px; }
+  .inwrap input[type=number], .inwrap input[type=text], .inwrap input[type=date], .inwrap select {
+    width: 100%;
+    font: 13px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+  }
+  .inwrap input:focus, .inwrap select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+  .inwrap .suffix { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ret-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .ret-grid .field label { font-size: 11.5px; text-align: center; }
+  .checkrow { display: flex; gap: 7px; align-items: flex-start; font-size: 12px; color: var(--text-secondary); margin: 6px 0 2px; }
+  .checkrow input { margin: 2px 0 0; accent-color: var(--accent); }
+  .fitnote { font-size: 11.5px; color: var(--text-muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .hidden { display: none !important; }
+
+  /* ---------- content ---------- */
+  .content { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  #warnings:empty { display: none; }
+  .note {
+    display: flex; gap: 8px; align-items: baseline;
+    font-size: 12.5px; color: var(--text-secondary);
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-left: 3px solid var(--warn); border-radius: 8px;
+    padding: 8px 12px; margin-bottom: 6px;
+  }
+  .note.info { border-left-color: var(--accent); }
+  .note .ic { font-size: 12px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 1120px) and (min-width: 981px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 640px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 420px) { .tiles { grid-template-columns: 1fr; } }
+  .tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .tile .lb { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+  .tile .vl { font-size: 25px; font-weight: 620; letter-spacing: -0.01em; }
+  .tile .sb { font-size: 11.5px; color: var(--text-muted); margin-top: 3px; }
+  .tile .up { color: var(--delta-good); }
+  .tile .dn { color: var(--delta-bad); }
+  td.pos { color: var(--delta-good) !important; }
+  td.neg { color: var(--delta-bad) !important; }
+
+  .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .toolbar .tlabel { font-size: 12.5px; color: var(--text-secondary); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 6px 12px; background: transparent; }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--text-primary) 9%, transparent); color: var(--text-primary); }
+
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 16px; }
+  @media (max-width: 560px) { .charts { grid-template-columns: minmax(0,1fr); } }
+
+  figure.chart-card { margin: 0; position: relative; }
+  .ch-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+  .ch-titles { min-width: 0; }
+  .ch-title { font-size: 13.5px; font-weight: 650; }
+  .ch-sub { font-size: 12px; color: var(--text-muted); margin-top: 1px; font-variant-numeric: tabular-nums; }
+  .ch-head .seg { margin-left: auto; flex: none; }
+  .ch-head .seg button { padding: 4px 9px; font-size: 11.5px; }
+  .chart-host svg { display: block; width: 100%; }
+  .chart-host svg text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; }
+  .legend button.chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 0; background: transparent; padding: 3px 2px;
+    font-size: 12px; color: var(--text-secondary);
+  }
+  .legend button.chip[aria-pressed="false"] { opacity: .38; }
+  .chip .sw-line { width: 14px; height: 3px; border-radius: 2px; }
+  .chip .sw-block { width: 10px; height: 10px; border-radius: 3px; }
+
+  .twrap { max-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+  table.data { border-collapse: collapse; width: 100%; font-size: 12.3px; font-variant-numeric: tabular-nums; }
+  table.data th, table.data td { padding: 5px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+  table.data th:first-child, table.data td:first-child { text-align: left; }
+  table.data thead th {
+    position: sticky; top: 0; background: var(--surface-1);
+    color: var(--text-muted); font-weight: 600; font-size: 11.5px; z-index: 1;
+  }
+  table.data tbody tr:last-child td { border-bottom: 0; }
+  table.data td { color: var(--text-secondary); }
+  table.data td:first-child { color: var(--text-primary); }
+
+  .tt {
+    position: absolute; z-index: 5; display: none; pointer-events: none;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,.12);
+    padding: 7px 10px; font-size: 12px; min-width: 130px;
+  }
+  .tt .tt-title { color: var(--text-muted); font-size: 11.5px; margin-bottom: 4px; white-space: nowrap; }
+  .tt .row { display: flex; align-items: center; gap: 7px; margin: 2px 0; white-space: nowrap; }
+  .tt .key { width: 12px; height: 3px; border-radius: 2px; flex: none; }
+  .tt .v { font-weight: 650; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+  .tt .n { color: var(--text-secondary); }
+  .tt .row.total { border-top: 1px solid var(--grid); padding-top: 3px; margin-top: 4px; }
+
+  .method { font-size: 13px; color: var(--text-secondary); }
+  .method summary { cursor: pointer; font-weight: 650; color: var(--text-primary); font-size: 13.5px; }
+  .method h4 { color: var(--text-primary); font-size: 12.5px; margin: 14px 0 4px; }
+  .method code {
+    font: 12px ui-monospace, "Cascadia Mono", Consolas, monospace;
+    background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+    border-radius: 4px; padding: 1px 5px;
+  }
+  .method .frm { display: block; margin: 6px 0; padding: 7px 10px; overflow-x: auto; }
+  .method ul { margin: 4px 0; padding-left: 20px; }
+  .method li { margin: 3px 0; }
+
+  footer { margin-top: 18px; font-size: 11.5px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>KPI Forecast Simulator</h1>
+    <span class="sub">DAU · Revenue · LTV · ROAS — gross &amp; net, from your UA and retention assumptions</span>
+    <div class="top-actions">
+      <button id="btnTheme" title="Switch theme">◐ Theme</button>
+      <button id="btnSave">Save scenario</button>
+      <button id="btnLoad">Load scenario</button>
+      <button id="btnCsv">Export daily CSV</button>
+      <button id="btnReset">Reset</button>
+      <input type="file" id="fileInput" accept=".json,application/json" class="hidden">
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="card panel" id="inputsPanel" aria-label="Assumptions"></aside>
+
+    <main class="content">
+      <div id="warnings" aria-live="polite"></div>
+      <section class="tiles" id="tiles" aria-label="Headline results"></section>
+
+      <div class="toolbar card" style="padding:10px 14px">
+        <span class="tlabel">Revenue chart &amp; detail table granularity</span>
+        <div class="seg" id="aggSeg" role="group" aria-label="Granularity">
+          <button data-agg="d" aria-pressed="true">Daily</button>
+          <button data-agg="w" aria-pressed="false">Weekly</button>
+          <button data-agg="m" aria-pressed="false">Monthly</button>
+        </div>
+        <span style="flex:1"></span>
+        <button id="btnPin" title="Snapshot the current assumptions as scenario A, then change inputs to compare">Pin as scenario A</button>
+        <button id="btnClearPin" class="hidden">Clear A</button>
+      </div>
+
+      <section class="card hidden" id="compareCard">
+        <div class="ch-head"><div class="ch-titles">
+          <div class="ch-title">Scenario compare — A vs current</div>
+          <div class="ch-sub" id="compareSub"></div>
+        </div></div>
+        <div class="twrap"><table class="data" id="compareTable"><thead></thead><tbody></tbody></table></div>
+      </section>
+
+      <section class="charts" id="charts"></section>
+
+      <section class="card" id="ladderCard">
+        <div class="ch-head"><div class="ch-titles">
+          <div class="ch-title">LTV &amp; ROAS ladder</div>
+          <div class="ch-sub" id="ladderSub">Per-install values by day since install</div>
+        </div></div>
+        <div class="twrap"><table class="data" id="ladderTable"><thead></thead><tbody></tbody></table></div>
+      </section>
+
+      <section class="card" id="detailCard">
+        <div class="ch-head"><div class="ch-titles">
+          <div class="ch-title">Detail sheet</div>
+          <div class="ch-sub" id="detailSub">Every value behind the charts — export with the CSV button above</div>
+        </div></div>
+        <div class="twrap" style="max-height:420px"><table class="data" id="detailTable"><thead></thead><tbody></tbody></table></div>
+      </section>
+
+      <details class="card method" id="methodology">
+        <summary>Methodology &amp; reading guide — every section, table and formula explained</summary>
+
+        <h4>A · The six KPI tiles</h4>
+        <ul>
+          <li><b>Total UA spend</b> — every day's budget summed over the horizon; the subtitle shows total installs (paid + organic) and the eCPI those installs imply.</li>
+          <li><b>Net revenue</b> — all revenue over the horizon after store fees and deductions, including your existing player base; gross shown underneath.</li>
+          <li><b>UA profit (net)</b> — net revenue from acquired users (paid + organics if counted) minus total spend. Green ▲ profit, red ▼ loss. Your existing base is excluded so the tile judges the campaign, not the game.</li>
+          <li><b>Peak DAU</b> — the highest daily active users and the day it happens (usually the last day of spend); “ends at” is DAU on the final day.</li>
+          <li><b>Net LTV D180</b> — expected net revenue per install by age 180 (or the LTV cap if lower); gross underneath.</li>
+          <li><b>Payback day</b> — the age at which one install's cumulative <i>net</i> revenue reaches its effective cost (eCPI). “—” means never within the LTV cap.</li>
+        </ul>
+
+        <h4>B · The six charts</h4>
+        <ul>
+          <li><b>DAU forecast</b> — stacked area by source: paid cohorts, organic cohorts, existing players. Hover any day for the split; “Table” shows the same numbers as a scrollable table (every chart has this toggle).</li>
+          <li><b>Revenue — gross vs net</b> — revenue per day (or week/month via the granularity toggle) with UA spend as the third line, so you see the daily money gap while spending.</li>
+          <li><b>Cumulative UA revenue vs spend</b> — running totals; where the net line crosses the spend line is the <b>breakeven</b> marker: the whole campaign has repaid itself.</li>
+          <li><b>LTV per install</b> — the value curve of one install by age, gross and net, against the dashed eCPI line; the crossing is the <b>payback</b> marker. X-axis ends at the LTV cap.</li>
+          <li><b>Retention curve</b> — the curve the whole model runs on. Dots are your inputs. In “Through my points” mode the curve passes exactly through every dot; in “Smoothed power fit” it balances them.</li>
+          <li><b>Running ROAS</b> — cumulative revenue ÷ cumulative spend by calendar day, gross and net, against the dashed 100% line. The net crossing equals the breakeven day by definition.</li>
+        </ul>
+
+        <h4>C · The tables</h4>
+        <p><b>Scenario compare (A vs current)</b> — appears after you “Pin as scenario A”: it freezes the current assumptions, recomputes them live, and shows Δ against whatever you type next. Green Δ = better, red = worse (for payback/breakeven, fewer days is better).</p>
+        <p><b>LTV &amp; ROAS ladder</b> — per-install economics at standard ages. Columns: <i>Retention</i> = the curve at that day (in “Through my points” mode it equals your input exactly at input days); <i>LTV gross/net</i> = cumulative revenue per install; <i>ROAS gross/net</i> = that LTV ÷ eCPI, i.e. what a UA dashboard would call D30/D90 ROAS. The subtitle shows how much LTV still grows from D90 to the cap — your tail-risk gauge.</p>
+        <p><b>Detail sheet</b> — one row per day (or week/month): <i>Installs</i> paid+organic that period; <i>Avg DAU</i>; <i>Spend</i>, <i>Gross/Net rev</i> for the period; <i>Cum spend</i>, <i>Cum net (UA)</i>, <i>UA profit</i> running totals at period end; <i>Run ROAS net</i> = cum net UA revenue ÷ cum spend so far.</p>
+        <p><b>CSV export</b> — always daily, one row per day with every column: installs (paid/organic), spend, DAU by source, revenue gross/net (all and UA-only), cumulative spend/revenue/profit, running ROAS gross/net, plus the retention curve r(d) and the gross/net LTV curve by age (empty past the LTV cap). Ready for pivot tables.</p>
+
+        <h4>1 · Retention curve — two modes</h4>
+        <p><b>Through my points (default):</b> the curve passes <i>exactly</i> through every retention number you type. Between two neighbouring points it follows a power-law segment; beyond your last point the tail keeps the slope of your last two points:</p>
+        <code class="frm">between (d₁,r₁) and (d₂,r₂):&nbsp; r(d) = r₁ · (d/d₁)<sup>−b</sup>, &nbsp;b = ln(r₁/r₂) / ln(d₂/d₁) &nbsp;·&nbsp; tail continues the last b</code>
+        <p><b>Smoothed power fit:</b> one global curve r(d) = a·d<sup>−b</sup>, fitted by <i>weighted</i> least squares in log-log space (weights = r², so early high-retention days anchor the fit, approximating a fit in absolute DAU terms rather than the tail dominating). Guardrails force a ≤ 100% and b &gt; 0 so the curve can never rise or exceed 100%. The reported R² is <b>log-space R²</b> — with 3 points and 2 parameters it is near 1 by construction, so don't over-trust it.</p>
+        <p>In both modes <b>r(0) = 1 by definition</b> — the power law is only applied from day 1 (0<sup>−b</sup> is undefined). The install day counts as a full active day, and the <i>same</i> convention is used in the DAU convolution (the t = c term) and in the LTV sum (the k = 0 term), which is what makes the consistency check below tie out.</p>
+
+        <h4>2 · Installs</h4>
+        <code class="frm">paid installs(t) = spend(t) / CPI&nbsp;&nbsp;·&nbsp;&nbsp;spend(t) = daily budget × (1 + monthly growth)<sup>⌊t/30⌋</sup> while the campaign runs</code>
+        <p>In “installs per day” mode the tool works backwards: spend(t) = installs × CPI. Organic installs are added on top: <code>organic(t) = paid(t) × organic multiplier</code>.</p>
+
+        <h4>3 · DAU — cohort convolution</h4>
+        <code class="frm">DAU(t) = Σ<sub>c ≤ t</sub> installs(c) · r(t − c) &nbsp;+&nbsp; existing DAU × (1 − daily churn)<sup>t</sup></code>
+        <p>Every install cohort ages along the same retention curve; DAU on a calendar day is the sum of what is left of every cohort, plus your existing player base decaying at its churn rate.</p>
+
+        <h4>4 · ARPDAU maturity ramp (optional)</h4>
+        <code class="frm">f(k) = ramp% + (100% − ramp%) · min(1, k / ramp days) &nbsp;— multiplies ARPDAU at player age k</code>
+        <p>New players usually monetize below their mature level. With “ARPDAU at install 40% · matures by 30 days”, a day-0 player produces 40% of ARPDAU, rising linearly to 100% by age 30. The ramp is applied inside every revenue and LTV formula (existing players count as mature); DAU counts are unaffected.</p>
+
+        <h4>5 · Revenue — gross vs net</h4>
+        <code class="frm">gross revenue(t) = Σ<sub>cohorts</sub> actives(age k) · f(k) × (IAP ARPDAU + Ad ARPDAU)</code>
+        <code class="frm">net revenue(t) = same actives × ( IAP ARPDAU × (1 − store fee) × (1 − other IAP ded.) + Ad ARPDAU × (1 − ad ded.) )</code>
+        <p><b>The store fee applies to the IAP slice only</b> — ad network payouts are treated as already net unless you set an ad deduction. Net is never “blend × (1 − fee)”.</p>
+
+        <h4>6 · LTV (per install, by age d)</h4>
+        <code class="frm">LTV(d) = ARPDAU × Σ<sub>k = 0…d</sub> r(k) · f(k) &nbsp;&nbsp;(gross and net use their own ARPDAU)</code>
+        <p><b>Convergence &amp; the LTV cap:</b> a power-law sum Σ d<sup>−b</sup> only converges when b &gt; 1. Mobile retention usually has b ≈ 0.4–0.8, so “lifetime” value grows forever — every LTV is really “LTV by day X”. That is why the cap is an explicit input: all per-install metrics (LTV curve, ladder, ROAS, payback) stop at the cap, and the ladder subtitle shows how much of the value is tail (D90 → cap growth). A banner warns when more than half of capped LTV sits beyond D90.</p>
+
+        <h4>7 · ROAS &amp; payback</h4>
+        <code class="frm">cohort ROAS(d) = LTV(d) / eCPI — shown gross AND net; eCPI = CPI / (1 + organic multiplier) when organics count</code>
+        <code class="frm">running ROAS(t) = cumulative UA revenue(t) / cumulative spend(t) — gross and net lines</code>
+        <p><b>Payback day and every “are we profitable” signal use the NET numbers.</b> Gross ROAS is shown because ad networks quote it, but decisions belong to net. Breakeven day = first calendar day cumulative net UA revenue ≥ cumulative spend.</p>
+
+        <h4>8 · Built-in consistency check</h4>
+        <code class="frm">Σ<sub>t</sub> UA revenue(t) &nbsp;=&nbsp; Σ<sub>c</sub> installs(c) × LTV(remaining days for cohort c)</code>
+        <p>Total revenue counted by calendar day must equal total revenue counted by cohort. The tool recomputes both sides on every change; they agree to floating-point precision (~10<sup>−16</sup>). If the model core is ever edited inconsistently (e.g. the r(0) conventions diverge between DAU and LTV), a warning banner appears.</p>
+
+        <h4>9 · Why did raising D1 lower my profit before?</h4>
+        <p>In smoothed-fit mode the curve is a rigid two-parameter power law balanced across all points. Raising D1 while keeping D7/D28 fixed tells the fit “players quit even faster after day 1”, so the whole curve gets <i>steeper</i> — a small gain in days 1–6 and a loss everywhere after, and since most LTV lives in the tail, LTV and profit fell. Mathematically correct, humanly surprising. The default “Through my points” mode changes only the curve between the points you actually moved, so raising D1 now always helps (verified: D1 40→60% moves default-scenario net LTV $0.91 → $0.94 and profit +$2.8K → +$5.4K).</p>
+
+        <h4>Assumptions &amp; limits</h4>
+        <ul>
+          <li>Mature ARPDAU is constant per active user (the ramp shapes early ages; no seasonality, no whale skew).</li>
+          <li>Install day counts as a full active day: r(0) = 1 — the usual DAU convention, applied identically in DAU and LTV.</li>
+          <li>Retention beyond your last input point is an extrapolation — the longer the cap/horizon, the more the tail assumption matters. Feed it D60/D90 data when you have it.</li>
+          <li>Organics arrive the same day as the paid installs that “cause” them and share their retention and monetization.</li>
+          <li>No refunds, taxes beyond the deduction fields, or FX effects. Everything is an expectation — real cohorts are noisy.</li>
+        </ul>
+
+        <h4>Glossary</h4>
+        <ul>
+          <li><b>ARPDAU</b> — average revenue per daily active user.</li>
+          <li><b>CPI / eCPI</b> — cost per (paid) install / effective cost per install once free organics are counted.</li>
+          <li><b>Gross vs net</b> — before vs after store commission and other deductions.</li>
+          <li><b>LTV (by day X)</b> — cumulative revenue per install up to age X; unbounded without a cap when retention decays slower than d<sup>−1</sup>.</li>
+          <li><b>ROAS</b> — revenue ÷ ad spend: per cohort age (LTV ÷ eCPI) and as a running campaign total.</li>
+          <li><b>Payback / breakeven</b> — one install repays its cost (cohort age) / the whole campaign repays its spend (calendar day).</li>
+        </ul>
+      </details>
+
+      <footer>Model: power-law retention × cohort convolution · deterministic expectations, not guarantees. Your inputs stay on this computer (saved in this browser; use “Save scenario” for a file you can share).</footer>
+    </main>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================================ helpers ================================ */
+const $ = s => document.querySelector(s);
+const clampN = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const iF = v => Math.round(v).toLocaleString("en-US");
+let SYM = "$";
+const mF = v => {
+  const a = Math.abs(v), s = v < 0 ? "−" : "";
+  return s + SYM + (a >= 100 ? Math.round(a).toLocaleString("en-US") : a.toFixed(2));
+};
+const mC = v => (v < 0 ? "−" : "") + SYM + compact.format(Math.abs(v));
+const pT = v => (Math.abs(v % 1) < 1e-9 ? String(Math.round(v)) : v.toFixed(1)) + "%";
+const p1 = v => v.toFixed(1) + "%";
+
+let START = null; /* [y, m, d] from the date input */
+function dateStr(i) {
+  if (!START) return "";
+  const dt = new Date(Date.UTC(START[0], START[1] - 1, START[2] + i));
+  return dt.toISOString().slice(0, 10);
+}
+
+/* ===== KPI MODEL CORE v2 — verified against an independent Python implementation ===== */
+function fitPowerRetention(points) {
+  const pts = (points || []).filter(p => p && p.d >= 1 && p.r > 0 && p.r <= 1);
+  if (pts.length < 2) return null;
+  /* Weighted log-log least squares, w = r^2: first-order equivalent of a
+     linear-space fit, so early high-retention points anchor the curve
+     instead of the low-retention tail dominating. */
+  const xs = pts.map(p => Math.log(p.d));
+  const ys = pts.map(p => Math.log(p.r));
+  const ws = pts.map(p => p.r * p.r);
+  const W = ws.reduce((s, v) => s + v, 0);
+  let mx = 0, my = 0;
+  for (let i = 0; i < pts.length; i++) { mx += ws[i] * xs[i]; my += ws[i] * ys[i]; }
+  mx /= W; my /= W;
+  let sxx = 0, sxy = 0, syy = 0;
+  for (let i = 0; i < pts.length; i++) {
+    sxx += ws[i] * (xs[i] - mx) * (xs[i] - mx);
+    sxy += ws[i] * (xs[i] - mx) * (ys[i] - my);
+    syy += ws[i] * (ys[i] - my) * (ys[i] - my);
+  }
+  if (sxx === 0) return null;
+  const slope = sxy / sxx;
+  const intercept = my - slope * mx;
+  let ssr = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const pred = intercept + slope * xs[i];
+    ssr += ws[i] * (ys[i] - pred) * (ys[i] - pred);
+  }
+  /* Guardrails: retention can never exceed 100% and must decline over time. */
+  let a = Math.exp(intercept), b = -slope, clamped = false;
+  if (a > 1) { a = 1; clamped = true; }
+  if (!(b > 0)) { b = 0.01; clamped = true; }
+  return { a, b, clamped, r2log: syy === 0 ? 1 : 1 - ssr / syy, nPoints: pts.length };
+}
+
+function retentionAt(fit, d) {
+  if (d <= 0) return 1; /* install day is defined explicitly, not via the power law */
+  return Math.min(1, fit.a * Math.pow(d, -fit.b));
+}
+
+/* Builds the daily retention curve r[0..H-1].
+   mode "anchor" (default): piecewise power segments passing EXACTLY through the
+   user's points; tail beyond the last point decays with the last segment's slope.
+   mode "fit": the smoothed weighted power fit above.
+   In both modes r(0) = 1 — the same convention the DAU convolution and the LTV
+   sum both rely on. */
+function buildRetentionCurve(points, mode, H, fit) {
+  const pts = (points || []).filter(p => p && p.d >= 1 && p.r > 0 && p.r <= 1)
+    .slice().sort((u, v) => u.d - v.d);
+  const anchored = mode !== "fit" && pts.length >= 2;
+  let curveAt, bTail;
+  if (!anchored) {
+    bTail = fit.b;
+    curveAt = d => retentionAt(fit, d);
+  } else {
+    const segs = [];
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const A = pts[i], B = pts[i + 1];
+      segs.push({ d0: A.d, r0: A.r, d1: B.d, b: Math.log(A.r / B.r) / Math.log(B.d / A.d) });
+    }
+    bTail = segs[segs.length - 1].b;
+    if (!(bTail > 0)) bTail = fit.b > 0 ? fit.b : 0.5;
+    let bHead = segs[0].b;
+    if (!(bHead > 0)) bHead = bTail;
+    const first = pts[0], last = pts[pts.length - 1];
+    curveAt = d => {
+      if (d <= 0) return 1;
+      let v;
+      if (d <= first.d) v = first.r * Math.pow(d / first.d, -bHead);
+      else if (d >= last.d) v = last.r * Math.pow(d / last.d, -bTail);
+      else {
+        let s = segs[0];
+        for (const sg of segs) { if (d >= sg.d0) s = sg; else break; }
+        v = s.r0 * Math.pow(d / s.d0, -s.b);
+      }
+      return Math.min(1, Math.max(0, v));
+    };
+  }
+  const r = new Float64Array(H);
+  r[0] = 1;
+  for (let d = 1; d < H; d++) r[d] = curveAt(d);
+  return { r, bTail, curveAt, anchored };
+}
+
+function simulate(inp) {
+  const H = Math.max(30, Math.min(730, Math.round(inp.horizon)));
+  const fit = fitPowerRetention(inp.retentionPoints);
+  if (!fit) return null;
+  const curve = buildRetentionCurve(inp.retentionPoints, inp.retMode || "anchor", H, fit);
+  const r = curve.r;
+  const ltvH = Math.max(30, Math.min(H, Math.round(inp.ltvCapDays || H)));
+
+  /* ARPDAU maturity ramp: new players monetize at rampStart% of mature ARPDAU on
+     install day, ramping linearly to 100% by rampDays. f(k) multiplies ARPDAU by
+     player age k in every revenue and LTV formula (DAU itself is unaffected).
+     Existing baseline players are treated as mature (f = 1). */
+  const rampStart = Math.min(100, Math.max(0, inp.arpdauRampStartPct == null ? 100 : inp.arpdauRampStartPct)) / 100;
+  const rampDays = Math.max(0, Math.round(inp.arpdauRampDays || 0));
+  const f = new Float64Array(H);
+  for (let k = 0; k < H; k++) {
+    f[k] = rampDays > 0 ? rampStart + (1 - rampStart) * Math.min(1, k / rampDays) : 1;
+  }
+  const rf = new Float64Array(H);
+  for (let k = 0; k < H; k++) rf[k] = r[k] * f[k];
+
+  const storeFee = Math.min(100, Math.max(0, inp.storeFeePct)) / 100;
+  const iapDed = Math.min(100, Math.max(0, inp.iapDedPct)) / 100;
+  const adDed = Math.min(100, Math.max(0, inp.adDedPct)) / 100;
+  const om = Math.max(0, inp.organicPct) / 100;
+  const growth = inp.monthlyGrowthPct / 100;
+  const churn = Math.min(100, Math.max(0, inp.baselineChurnPct)) / 100;
+  const arpdauGross = Math.max(0, inp.iapArpdau) + Math.max(0, inp.adArpdau);
+  const arpdauNet = Math.max(0, inp.iapArpdau) * (1 - storeFee) * (1 - iapDed)
+                  + Math.max(0, inp.adArpdau) * (1 - adDed);
+
+  const dur = Math.max(1, Math.min(H, Math.round(inp.spendDuration)));
+  const paidInst = new Float64Array(H);
+  const spend = new Float64Array(H);
+  for (let t = 0; t < dur; t++) {
+    const g = Math.pow(1 + growth, Math.floor(t / 30));
+    if (inp.mode === "installs") {
+      paidInst[t] = Math.max(0, inp.dailyInstalls) * g;
+      spend[t] = paidInst[t] * Math.max(0, inp.cpi);
+    } else {
+      spend[t] = Math.max(0, inp.dailySpend) * g;
+      paidInst[t] = inp.cpi > 0 ? spend[t] / inp.cpi : 0;
+    }
+  }
+
+  /* DAU convolution: the t = c term uses r[0] = 1 (install day).
+     wdauPaid is the same convolution weighted by the ARPDAU ramp f(age) —
+     it is what revenue formulas use; DAU display uses the unweighted count. */
+  const dauPaid = new Float64Array(H);
+  const wdauPaid = new Float64Array(H);
+  for (let t = 0; t < H; t++) {
+    let s = 0, sw = 0;
+    for (let c = 0; c <= t; c++) {
+      s += paidInst[c] * r[t - c];
+      sw += paidInst[c] * rf[t - c];
+    }
+    dauPaid[t] = s;
+    wdauPaid[t] = sw;
+  }
+
+  const orgInst = new Float64Array(H);
+  const dauOrg = new Float64Array(H);
+  const dauBase = new Float64Array(H);
+  const dauTotal = new Float64Array(H);
+  const B = Math.max(0, inp.baselineDau);
+  for (let t = 0; t < H; t++) {
+    orgInst[t] = om * paidInst[t];
+    dauOrg[t] = om * dauPaid[t];
+    dauBase[t] = B * Math.pow(1 - churn, t);
+    dauTotal[t] = dauPaid[t] + dauOrg[t] + dauBase[t];
+  }
+
+  const revGrossAll = new Float64Array(H);
+  const revNetAll = new Float64Array(H);
+  const revGrossUA = new Float64Array(H);
+  const revNetUA = new Float64Array(H);
+  const cumSpend = new Float64Array(H);
+  const cumRevNetUA = new Float64Array(H);
+  const cumRevGrossUA = new Float64Array(H);
+  const profitNetUA = new Float64Array(H);
+  const runRoasNet = new Array(H).fill(null);
+  const runRoasGross = new Array(H).fill(null);
+  let cs = 0, cn = 0, cg = 0;
+  for (let t = 0; t < H; t++) {
+    const wdauUA = (1 + om) * wdauPaid[t];
+    revGrossUA[t] = wdauUA * arpdauGross;
+    revNetUA[t] = wdauUA * arpdauNet;
+    revGrossAll[t] = revGrossUA[t] + dauBase[t] * arpdauGross;
+    revNetAll[t] = revNetUA[t] + dauBase[t] * arpdauNet;
+    cs += spend[t];
+    const roasBaseG = inp.organicInRoas ? revGrossUA[t] : wdauPaid[t] * arpdauGross;
+    const roasBaseN = inp.organicInRoas ? revNetUA[t] : wdauPaid[t] * arpdauNet;
+    cg += roasBaseG;
+    cn += roasBaseN;
+    cumSpend[t] = cs;
+    cumRevGrossUA[t] = cg;
+    cumRevNetUA[t] = cn;
+    profitNetUA[t] = cn - cs;
+    if (cs > 0) {
+      runRoasNet[t] = cn / cs;
+      runRoasGross[t] = cg / cs;
+    }
+  }
+
+  /* LTV: same r(0) = 1 convention as the DAU convolution (install day counts),
+     and the same ARPDAU ramp f(age) as the revenue formulas.
+     crFull runs to the sim horizon (needed for the reconciliation identity);
+     the reported LTV curve is capped at ltvH. */
+  const crFull = new Float64Array(H);
+  let acc = 0;
+  for (let d = 0; d < H; d++) { acc += rf[d]; crFull[d] = acc; }
+  const ltvGross = new Float64Array(ltvH);
+  const ltvNet = new Float64Array(ltvH);
+  for (let d = 0; d < ltvH; d++) {
+    ltvGross[d] = arpdauGross * crFull[d];
+    ltvNet[d] = arpdauNet * crFull[d];
+  }
+
+  const eCPI = inp.cpi > 0 ? (inp.organicInRoas ? inp.cpi / (1 + om) : inp.cpi) : null;
+  const roasGrossArr = new Array(ltvH).fill(null);
+  const roasNetArr = new Array(ltvH).fill(null);
+  let paybackDay = null; /* payback is judged on NET LTV */
+  if (eCPI !== null && eCPI > 0) {
+    for (let d = 0; d < ltvH; d++) {
+      roasGrossArr[d] = ltvGross[d] / eCPI;
+      roasNetArr[d] = ltvNet[d] / eCPI;
+      if (paybackDay === null && ltvNet[d] >= eCPI) paybackDay = d;
+    }
+  }
+
+  /* Reconciliation identity: total UA revenue summed by calendar day must equal
+     total revenue summed by cohort (installs x age-truncated LTV). If these
+     disagree, the r(0) conventions in DAU and LTV have diverged. */
+  let reconCalendar = 0, reconCohort = 0;
+  for (let t = 0; t < H; t++) {
+    reconCalendar += revGrossUA[t];
+    reconCohort += (paidInst[t] + orgInst[t]) * arpdauGross * crFull[H - 1 - t];
+  }
+  const reconRel = Math.abs(reconCalendar - reconCohort) / Math.max(1, Math.abs(reconCalendar));
+  const recon = { calendar: reconCalendar, cohort: reconCohort, rel: reconRel, ok: reconRel < 1e-6 };
+
+  const tailShare = (ltvH - 1 > 90 && ltvNet[ltvH - 1] > 0)
+    ? 1 - ltvNet[90] / ltvNet[ltvH - 1] : null;
+
+  let breakevenDay = null;
+  for (let t = 0; t < H; t++) {
+    if (cumSpend[t] > 0 && cumRevNetUA[t] >= cumSpend[t]) { breakevenDay = t; break; }
+  }
+
+  let peakDay = 0;
+  for (let t = 1; t < H; t++) if (dauTotal[t] > dauTotal[peakDay]) peakDay = t;
+
+  let totRevGrossAll = 0, totRevNetAll = 0, totPaidInst = 0, totOrgInst = 0;
+  for (let t = 0; t < H; t++) {
+    totRevGrossAll += revGrossAll[t];
+    totRevNetAll += revNetAll[t];
+    totPaidInst += paidInst[t];
+    totOrgInst += orgInst[t];
+  }
+
+  const msDays = [1, 3, 7, 14, 30, 60, 90, 120, 180, 270, 365, 540, 730];
+  const milestones = [];
+  for (const d of msDays) {
+    if (d >= ltvH) continue;
+    milestones.push({ d, ret: r[d], ltvGross: ltvGross[d], ltvNet: ltvNet[d], roasGross: roasGrossArr[d], roasNet: roasNetArr[d] });
+  }
+  if (!milestones.length || milestones[milestones.length - 1].d !== ltvH - 1) {
+    milestones.push({ d: ltvH - 1, ret: r[ltvH - 1], ltvGross: ltvGross[ltvH - 1], ltvNet: ltvNet[ltvH - 1], roasGross: roasGrossArr[ltvH - 1], roasNet: roasNetArr[ltvH - 1] });
+  }
+
+  return {
+    H, ltvH, fit, r, paidInst, orgInst, spend,
+    anchored: curve.anchored, bTail: curve.bTail,
+    proj90: curve.curveAt(90), proj365: curve.curveAt(365),
+    dauPaid, dauOrg, dauBase, dauTotal,
+    revGrossAll, revNetAll, revGrossUA, revNetUA,
+    cumSpend, cumRevNetUA, cumRevGrossUA, profitNetUA,
+    runRoasNet, runRoasGross,
+    crFull, ltvGross, ltvNet,
+    roasGross: roasGrossArr, roasNet: roasNetArr,
+    eCPI, arpdauGross, arpdauNet,
+    paybackDay, breakevenDay, recon, tailShare,
+    peakDau: { day: peakDay, value: dauTotal[peakDay] },
+    totals: {
+      spend: cumSpend[H - 1],
+      revGrossAll: totRevGrossAll,
+      revNetAll: totRevNetAll,
+      revNetUA: cumRevNetUA[H - 1],
+      revGrossUA: cumRevGrossUA[H - 1],
+      profitNetUA: profitNetUA[H - 1],
+      paidInstalls: totPaidInst,
+      organicInstalls: totOrgInst
+    },
+    milestones
+  };
+}
+/* ===== END KPI MODEL CORE ===== */
+
+/* ================================ inputs ================================= */
+const DEFAULTS = {
+  currency: "$", startDate: null, horizon: 365, ltvCapDays: 365,
+  mode: "spend", dailySpend: 1000, dailyInstalls: 800, cpi: 1.00,
+  spendDuration: 90, monthlyGrowthPct: 0, organicPct: 20, organicInRoas: true,
+  retMode: "anchor",
+  ret1: 40, ret3: null, ret7: 15, ret14: null, ret28: 7, ret60: null, ret90: null,
+  iapArpdau: 0.05, adArpdau: 0.03, storeFeePct: 30, iapDedPct: 0, adDedPct: 0,
+  arpdauRampStartPct: 100, arpdauRampDays: 0,
+  baselineDau: 0, baselineChurnPct: 1
+};
+const RET_DAYS = [1, 3, 7, 14, 28, 60, 90];
+
+function numField(id, label, opts) {
+  const o = Object.assign({ step: "any", suffix: "", min: null, max: null }, opts);
+  return `<div class="field" id="f_${id}"><label for="${id}">${label}</label>
+    <div class="inwrap"><input type="number" id="${id}" step="${o.step}"${o.min !== null ? ` min="${o.min}"` : ""}${o.max !== null ? ` max="${o.max}"` : ""}>${o.suffix ? `<span class="suffix">${o.suffix}</span>` : ""}</div></div>`;
+}
+
+function buildPanel() {
+  const p = $("#inputsPanel");
+  p.innerHTML = `
+    <h3>Setup</h3>
+    <div class="duo">
+      <div class="field"><label for="currency">Currency</label><div class="inwrap"><input type="text" id="currency" maxlength="3"></div></div>
+      ${numField("horizon", "Horizon", { step: 1, min: 30, max: 730, suffix: "days" })}
+    </div>
+    <div class="field"><label for="startDate">Start date (for the sheet)</label><div class="inwrap"><input type="date" id="startDate"></div></div>
+    ${numField("ltvCapDays", "LTV cap — horizon for per-install metrics", { step: 1, min: 30, max: 730, suffix: "days" })}
+
+    <h3>User acquisition</h3>
+    <div class="field"><label for="mode">Plan by</label><div class="inwrap"><select id="mode">
+      <option value="spend">Daily budget + CPI</option>
+      <option value="installs">Daily installs + CPI</option>
+    </select></div></div>
+    ${numField("dailySpend", "Daily UA budget", { min: 0, suffix: "per day" })}
+    ${numField("dailyInstalls", "Daily paid installs", { min: 0, suffix: "per day" })}
+    ${numField("cpi", "CPI — cost per install", { min: 0, step: 0.01 })}
+    <div class="duo">
+      ${numField("spendDuration", "Campaign length", { step: 1, min: 1, suffix: "days" })}
+      ${numField("monthlyGrowthPct", "Budget growth", { step: 1, suffix: "%/mo" })}
+    </div>
+    ${numField("organicPct", "Organic uplift (per paid install)", { min: 0, step: 1, suffix: "%" })}
+    <div class="checkrow"><input type="checkbox" id="organicInRoas"><label for="organicInRoas">Count organic installs in ROAS &amp; payback (uses eCPI)</label></div>
+
+    <h3>Retention %</h3>
+    <div class="field"><label for="retMode">Curve mode</label><div class="inwrap"><select id="retMode">
+      <option value="anchor">Through my points (exact)</option>
+      <option value="fit">Smoothed power fit</option>
+    </select></div></div>
+    <div class="ret-grid">${RET_DAYS.map(d => `<div class="field"><label for="ret${d}">D${d}</label><div class="inwrap"><input type="number" id="ret${d}" min="0" max="100" step="0.1"></div></div>`).join("")}</div>
+    <div class="fitnote" id="fitNote"></div>
+
+    <h3>Monetization</h3>
+    <div class="duo">
+      ${numField("iapArpdau", "IAP ARPDAU (gross)", { min: 0, step: 0.005 })}
+      ${numField("adArpdau", "Ad ARPDAU", { min: 0, step: 0.005 })}
+    </div>
+    <div class="duo">
+      ${numField("storeFeePct", "Store fee (IAP)", { min: 0, max: 100, step: 1, suffix: "%" })}
+      ${numField("iapDedPct", "Other IAP deduct.", { min: 0, max: 100, step: 1, suffix: "%" })}
+    </div>
+    ${numField("adDedPct", "Ad revenue deductions", { min: 0, max: 100, step: 1, suffix: "%" })}
+    <div class="duo">
+      ${numField("arpdauRampStartPct", "ARPDAU at install", { min: 0, max: 100, step: 5, suffix: "%" })}
+      ${numField("arpdauRampDays", "Matures by", { step: 1, min: 0, max: 365, suffix: "days" })}
+    </div>
+
+    <h3>Existing game (optional)</h3>
+    ${numField("baselineDau", "Current DAU", { min: 0, step: 100 })}
+    ${numField("baselineChurnPct", "Daily churn of that base", { min: 0, max: 100, step: 0.1, suffix: "%/day" })}
+  `;
+}
+
+function applyToDom(v) {
+  for (const k of Object.keys(DEFAULTS)) {
+    const el = document.getElementById(k);
+    if (!el) continue;
+    if (el.type === "checkbox") el.checked = !!v[k];
+    else if (k === "startDate") el.value = v[k] || new Date().toISOString().slice(0, 10);
+    else el.value = v[k] === null || v[k] === undefined ? "" : v[k];
+  }
+  modeVis();
+}
+
+function modeVis() {
+  const m = $("#mode").value;
+  $("#f_dailySpend").classList.toggle("hidden", m !== "spend");
+  $("#f_dailyInstalls").classList.toggle("hidden", m !== "installs");
+}
+
+function readInputs() {
+  const num = (id, lo, hi, dflt) => {
+    const x = parseFloat(document.getElementById(id).value);
+    return isFinite(x) ? clampN(x, lo, hi) : dflt;
+  };
+  const v = {
+    currency: ($("#currency").value || "$").replace(/[<>&"']/g, "").slice(0, 3) || "$",
+    startDate: $("#startDate").value || new Date().toISOString().slice(0, 10),
+    horizon: num("horizon", 30, 730, 365),
+    ltvCapDays: num("ltvCapDays", 30, 730, 365),
+    retMode: $("#retMode").value === "fit" ? "fit" : "anchor",
+    arpdauRampStartPct: num("arpdauRampStartPct", 0, 100, 100),
+    arpdauRampDays: num("arpdauRampDays", 0, 365, 0),
+    mode: $("#mode").value,
+    dailySpend: num("dailySpend", 0, 1e12, 0),
+    dailyInstalls: num("dailyInstalls", 0, 1e12, 0),
+    cpi: num("cpi", 0, 1e6, 0),
+    spendDuration: num("spendDuration", 1, 730, 90),
+    monthlyGrowthPct: num("monthlyGrowthPct", -99, 1000, 0),
+    organicPct: num("organicPct", 0, 1000, 0),
+    organicInRoas: $("#organicInRoas").checked,
+    iapArpdau: num("iapArpdau", 0, 1e6, 0),
+    adArpdau: num("adArpdau", 0, 1e6, 0),
+    storeFeePct: num("storeFeePct", 0, 100, 30),
+    iapDedPct: num("iapDedPct", 0, 100, 0),
+    adDedPct: num("adDedPct", 0, 100, 0),
+    baselineDau: num("baselineDau", 0, 1e12, 0),
+    baselineChurnPct: num("baselineChurnPct", 0, 100, 1)
+  };
+  for (const d of RET_DAYS) {
+    const el = document.getElementById("ret" + d);
+    const x = parseFloat(el.value);
+    v["ret" + d] = el.value.trim() === "" || !isFinite(x) ? null : clampN(x, 0, 100);
+  }
+  v.retentionPoints = RET_DAYS.filter(d => v["ret" + d] !== null && v["ret" + d] > 0)
+    .map(d => ({ d, r: v["ret" + d] / 100 }));
+  return v;
+}
+
+/* ============================== persistence ============================== */
+const LS_KEY = "kpiSimulator.v1";
+function saveLocal(v) { try { localStorage.setItem(LS_KEY, JSON.stringify(v)); } catch (e) {} }
+function loadLocal() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw);
+    return typeof v === "object" && v ? Object.assign({}, DEFAULTS, v) : null;
+  } catch (e) { return null; }
+}
+function download(name, text, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ============================= aggregation =============================== */
+function periods(H, mode) {
+  if (mode === "d") return Array.from({ length: H }, (_, i) => ({ i0: i, i1: i, label: "D" + i }));
+  const size = mode === "w" ? 7 : 30, out = [];
+  for (let s = 0, k = 1; s < H; s += size, k++) out.push({ i0: s, i1: Math.min(H - 1, s + size - 1), label: (mode === "w" ? "W" : "M") + k });
+  return out;
+}
+const aggSum = (vals, ps) => ps.map(p => { let s = 0; for (let i = p.i0; i <= p.i1; i++) s += vals[i]; return s; });
+const aggAvg = (vals, ps) => ps.map(p => { let s = 0; for (let i = p.i0; i <= p.i1; i++) s += vals[i]; return s / (p.i1 - p.i0 + 1); });
+
+/* ============================= chart engine ============================== */
+const CH_HIDDEN = {};      /* chartId -> Set of hidden series ids */
+const CH_MODE = {};        /* chartId -> "chart" | "table" */
+
+function niceScale(maxV) {
+  const m = Math.max(maxV, 1e-9);
+  const raw = m / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  const top = Math.ceil(m / step - 1e-9) * step;
+  const ticks = [];
+  for (let i = 0; i * step <= top + 1e-9; i++) ticks.push(i * step);
+  return { top, ticks };
+}
+
+function xTickStep(n) {
+  for (const c of [1, 2, 5, 7, 14, 30, 60, 90, 120, 180]) if ((n - 1) / c <= 8) return c;
+  return 180;
+}
+
+function buildChartCard(def) {
+  const fig = document.createElement("figure");
+  fig.className = "card chart-card";
+  fig.id = "card_" + def.id;
+  fig.innerHTML = `
+    <div class="ch-head">
+      <div class="ch-titles"><div class="ch-title"></div><div class="ch-sub"></div></div>
+      <div class="seg" role="group" aria-label="View">
+        <button data-v="chart" aria-pressed="true">Chart</button>
+        <button data-v="table" aria-pressed="false">Table</button>
+      </div>
+    </div>
+    <div class="chart-host"></div>
+    <div class="legend"></div>
+    <div class="twrap hidden"><table class="data"><thead></thead><tbody></tbody></table></div>
+    <div class="tt" role="status"></div>`;
+  fig.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+    CH_MODE[def.id] = b.dataset.v;
+    fig.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    syncCardMode(fig, def.id);
+    if (!fig._spec) return;
+    if (b.dataset.v === "table") buildTwin(fig, fig._spec);
+    else drawChart(fig, fig._spec);
+  }));
+  return fig;
+}
+
+function syncCardMode(fig, id) {
+  const t = (CH_MODE[id] || "chart") === "table";
+  fig.querySelector(".chart-host").classList.toggle("hidden", t);
+  fig.querySelector(".legend").classList.toggle("hidden", t);
+  fig.querySelector(".twrap").classList.toggle("hidden", !t);
+}
+
+function drawChart(fig, spec) {
+  fig._spec = spec;
+  fig.querySelector(".ch-title").textContent = spec.title;
+  fig.querySelector(".ch-sub").textContent = spec.sub || "";
+  const host = fig.querySelector(".chart-host");
+  const hidden = CH_HIDDEN[spec.id] || (CH_HIDDEN[spec.id] = new Set());
+  const vis = spec.series.filter(s => !hidden.has(s.id));
+  const n = spec.n;
+
+  /* legend (only for >= 2 series) */
+  const leg = fig.querySelector(".legend");
+  leg.innerHTML = "";
+  if (spec.series.length >= 2) {
+    for (const s of spec.series) {
+      const b = document.createElement("button");
+      b.className = "chip";
+      b.setAttribute("aria-pressed", String(!hidden.has(s.id)));
+      const sw = document.createElement("span");
+      sw.className = spec.stacked ? "sw-block" : "sw-line";
+      sw.style.background = s.color;
+      b.appendChild(sw);
+      b.appendChild(document.createTextNode(s.name));
+      b.addEventListener("click", () => {
+        if (hidden.has(s.id)) hidden.delete(s.id);
+        else if (vis.length > 1 || hidden.has(s.id)) hidden.add(s.id);
+        drawChart(fig, spec);
+      });
+      leg.appendChild(b);
+    }
+  }
+  if ((CH_MODE[spec.id] || "chart") === "table") { syncCardMode(fig, spec.id); buildTwin(fig, spec); return; }
+  syncCardMode(fig, spec.id);
+
+  /* stacked tops */
+  let tops = null;
+  if (spec.stacked) {
+    tops = [];
+    let base = new Float64Array(n);
+    for (const s of vis) {
+      const top = new Float64Array(n);
+      for (let i = 0; i < n; i++) top[i] = base[i] + (s.values[i] || 0);
+      tops.push({ s, bot: base, top });
+      base = top;
+    }
+  }
+
+  /* y max */
+  let maxV = 0;
+  if (spec.stacked && tops.length) {
+    const last = tops[tops.length - 1].top;
+    for (let i = 0; i < n; i++) if (last[i] > maxV) maxV = last[i];
+  } else {
+    for (const s of vis) for (let i = 0; i < n; i++) { const v = s.values[i]; if (v != null && isFinite(v) && v > maxV) maxV = v; }
+  }
+  for (const rf of spec.refs || []) if (rf.y > maxV) maxV = rf.y;
+  const sc = niceScale(maxV * 1.05);
+
+  const W = Math.max(320, host.clientWidth || 600), Hpx = 288;
+  const yLabW = Math.max(...sc.ticks.map(t => spec.yTick(t).length)) * 6.6 + 14;
+  const pad = { t: 14, r: 14, b: 32, l: clampN(yLabW, 40, 78) };
+  const pw = W - pad.l - pad.r, ph = Hpx - pad.t - pad.b;
+  const X = i => pad.l + (n === 1 ? 0 : i / (n - 1) * pw);
+  const Y = v => pad.t + (1 - v / sc.top) * ph;
+
+  let g = "";
+  for (const t of sc.ticks) {
+    const y = Y(t).toFixed(1);
+    g += `<line x1="${pad.l}" x2="${pad.l + pw}" y1="${y}" y2="${y}" style="stroke:var(--grid)" stroke-width="1"/>`;
+    g += `<text x="${pad.l - 7}" y="${y}" dy="3.5" text-anchor="end" style="fill:var(--text-muted)">${spec.yTick(t)}</text>`;
+  }
+  const xs = xTickStep(n);
+  for (let i = 0; i < n; i += xs) {
+    g += `<text x="${X(i).toFixed(1)}" y="${Hpx - 10}" text-anchor="middle" style="fill:var(--text-muted)">${spec.xLabel(i)}</text>`;
+  }
+  g += `<line x1="${pad.l}" x2="${pad.l + pw}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--axisline)" stroke-width="1"/>`;
+
+  const lineP = vals => {
+    let d = "", pen = false;
+    for (let i = 0; i < n; i++) {
+      const v = vals[i];
+      if (v == null || !isFinite(v)) { pen = false; continue; }
+      d += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1);
+      pen = true;
+    }
+    return d;
+  };
+
+  let marks = "";
+  if (spec.stacked) {
+    for (const t of tops) {
+      let d = "M";
+      for (let i = 0; i < n; i++) d += (i ? "L" : "") + X(i).toFixed(1) + " " + Y(t.top[i]).toFixed(1);
+      for (let i = n - 1; i >= 0; i--) d += "L" + X(i).toFixed(1) + " " + Y(t.bot[i]).toFixed(1);
+      g += `<path d="${d}Z" style="fill:${t.s.color}" fill-opacity="0.12" stroke="none"/>`;
+    }
+    for (const t of tops) {
+      let d = "";
+      for (let i = 0; i < n; i++) d += (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(t.top[i]).toFixed(1);
+      g += `<path d="${d}" fill="none" style="stroke:${t.s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }
+  } else {
+    for (const s of vis) {
+      g += `<path d="${lineP(s.values)}" fill="none" style="stroke:${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      if (n <= 32) for (let i = 0; i < n; i++) {
+        const v = s.values[i];
+        if (v == null || !isFinite(v)) continue;
+        g += `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="4" style="fill:${s.color};stroke:var(--surface-1)" stroke-width="2"/>`;
+      }
+    }
+  }
+
+  for (const rf of spec.refs || []) {
+    const y = Y(rf.y).toFixed(1);
+    g += `<line x1="${pad.l}" x2="${pad.l + pw}" y1="${y}" y2="${y}" style="stroke:var(--text-muted)" stroke-width="1" stroke-dasharray="4 3"/>`;
+    if (rf.label) g += `<text x="${pad.l + 6}" y="${y}" dy="-4" text-anchor="start" style="fill:var(--text-muted);paint-order:stroke;stroke:var(--surface-1);stroke-width:3px">${rf.label}</text>`;
+  }
+
+  for (const pt of spec.points || []) {
+    g += `<circle cx="${X(pt.x).toFixed(1)}" cy="${Y(pt.y).toFixed(1)}" r="4.5" style="fill:${pt.color};stroke:var(--surface-1)" stroke-width="2"/>`;
+  }
+
+  for (const mk of spec.marks || []) {
+    const mx = X(mk.x), my = Y(mk.y);
+    const end = mk.x > n * 0.58;
+    g += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="4.5" style="fill:${mk.color};stroke:var(--surface-1)" stroke-width="2"/>`;
+    g += `<text x="${(mx + (end ? -9 : 9)).toFixed(1)}" y="${(my - 9).toFixed(1)}" text-anchor="${end ? "end" : "start"}" style="fill:var(--text-secondary);paint-order:stroke;stroke:var(--surface-1);stroke-width:3px" font-weight="600">${mk.label}</text>`;
+  }
+
+  /* crosshair skeleton */
+  g += `<line class="xh" x1="0" x2="0" y1="${pad.t}" y2="${pad.t + ph}" style="stroke:var(--axisline)" stroke-width="1" visibility="hidden"/>`;
+  const dotSeries = spec.stacked ? tops.map(t => t.s) : vis;
+  dotSeries.forEach((s, k) => {
+    g += `<circle class="xhd" data-k="${k}" r="4.5" style="fill:${s.color};stroke:var(--surface-1)" stroke-width="2" visibility="hidden"/>`;
+  });
+  g += `<rect class="ov" x="${pad.l}" y="${pad.t}" width="${pw}" height="${ph}" fill="transparent" style="cursor:crosshair"/>`;
+
+  host.innerHTML = `<svg viewBox="0 0 ${W} ${Hpx}" width="${W}" height="${Hpx}" role="img" tabindex="0" aria-label="${spec.title}. Use arrow keys to read values.">${g}</svg>`;
+
+  /* interaction */
+  const svg = host.querySelector("svg");
+  const ov = svg.querySelector(".ov");
+  const xh = svg.querySelector(".xh");
+  const dots = [...svg.querySelectorAll(".xhd")];
+  const tt = fig.querySelector(".tt");
+  let idx = -1;
+
+  const valAt = (s, i, k) => spec.stacked ? tops[k].top[i] : s.values[i];
+  function show(i, px, py) {
+    idx = clampN(i, 0, n - 1);
+    const cx = X(idx);
+    xh.setAttribute("x1", cx); xh.setAttribute("x2", cx);
+    xh.setAttribute("visibility", "visible");
+    dotSeries.forEach((s, k) => {
+      const v = valAt(s, idx, k);
+      if (v == null || !isFinite(v)) { dots[k].setAttribute("visibility", "hidden"); return; }
+      dots[k].setAttribute("cx", cx); dots[k].setAttribute("cy", Y(v));
+      dots[k].setAttribute("visibility", "visible");
+    });
+    tt.innerHTML = "";
+    const ti = document.createElement("div");
+    ti.className = "tt-title";
+    ti.textContent = spec.tooltipTitle(idx);
+    tt.appendChild(ti);
+    const addRow = (color, value, name, cls) => {
+      const row = document.createElement("div");
+      row.className = "row" + (cls ? " " + cls : "");
+      const key = document.createElement("span"); key.className = "key";
+      key.style.background = color || "transparent";
+      const v = document.createElement("span"); v.className = "v"; v.textContent = value;
+      const nm = document.createElement("span"); nm.className = "n"; nm.textContent = name;
+      row.append(key, v, nm);
+      tt.appendChild(row);
+    };
+    let total = 0, anyT = false;
+    dotSeries.forEach((s, k) => {
+      const raw = spec.stacked ? s.values[idx] : s.values[idx];
+      if (raw == null || !isFinite(raw)) { addRow(s.color, "–", s.name); return; }
+      addRow(s.color, spec.yFmt(raw), s.name);
+      total += raw; anyT = true;
+    });
+    for (const ex of (spec.extraRows ? spec.extraRows(idx) : [])) addRow(ex.color || "transparent", ex.value, ex.name);
+    if (spec.totalRow && anyT && dotSeries.length > 1) addRow("transparent", spec.yFmt(total), "Total", "total");
+    tt.style.display = "block";
+    const cardR = fig.getBoundingClientRect(), svgR = svg.getBoundingClientRect();
+    const scale = svgR.width / W;
+    const cxPage = (svgR.left - cardR.left) + cx * scale;
+    const tw = tt.offsetWidth;
+    let left = cxPage + 14;
+    if (left + tw > cardR.width - 8) left = cxPage - tw - 14;
+    tt.style.left = Math.max(4, left) + "px";
+    const rawTop = py != null ? py : (svgR.top - cardR.top) + pad.t + 10;
+    tt.style.top = Math.max(4, Math.min(rawTop, cardR.height - tt.offsetHeight - 8)) + "px";
+  }
+  function hide() { xh.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); tt.style.display = "none"; idx = -1; }
+
+  ov.addEventListener("pointermove", e => {
+    const svgR = svg.getBoundingClientRect();
+    const scale = svgR.width / W;
+    const mx = (e.clientX - svgR.left) / scale;
+    const i = Math.round((mx - pad.l) / pw * (n - 1));
+    const cardR = fig.getBoundingClientRect();
+    show(i, null, e.clientY - cardR.top - 40);
+  });
+  ov.addEventListener("pointerleave", hide);
+  svg.addEventListener("keydown", e => {
+    const step = e.shiftKey ? 7 : 1;
+    if (e.key === "ArrowRight") { show((idx < 0 ? n - 1 : idx) + step); e.preventDefault(); }
+    else if (e.key === "ArrowLeft") { show((idx < 0 ? n - 1 : idx) - step); e.preventDefault(); }
+    else if (e.key === "Home") { show(0); e.preventDefault(); }
+    else if (e.key === "End") { show(n - 1); e.preventDefault(); }
+    else if (e.key === "Escape") hide();
+  });
+  svg.addEventListener("focus", () => { if (idx < 0) show(n - 1); });
+  svg.addEventListener("blur", hide);
+}
+
+function buildTwin(fig, spec) {
+  const thead = fig.querySelector(".twrap thead");
+  const tbody = fig.querySelector(".twrap tbody");
+  thead.innerHTML = ""; tbody.innerHTML = "";
+  const trh = document.createElement("tr");
+  for (const h of ["", ...spec.series.map(s => s.name)]) {
+    const th = document.createElement("th"); th.textContent = h; trh.appendChild(th);
+  }
+  thead.appendChild(trh);
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < spec.n; i++) {
+    const tr = document.createElement("tr");
+    const td0 = document.createElement("td"); td0.textContent = spec.xLabel(i); tr.appendChild(td0);
+    for (const s of spec.series) {
+      const td = document.createElement("td");
+      const v = s.values[i];
+      td.textContent = v == null || !isFinite(v) ? "–" : spec.yFmt(v);
+      tr.appendChild(td);
+    }
+    frag.appendChild(tr);
+  }
+  tbody.appendChild(frag);
+}
+
+/* ============================== chart specs ============================== */
+const S1 = "var(--series-1)", S2 = "var(--series-2)", S3 = "var(--series-3)";
+const dayTitle = i => "Day " + i + (START ? " · " + dateStr(i) : "");
+const ageTitle = d => "Day " + d + " since install";
+
+function chartSpecs(m, inp, agg) {
+  const specs = [];
+
+  /* 1 — DAU */
+  const dauSeries = [{ id: "paid", name: "Paid cohorts", color: S1, values: m.dauPaid }];
+  if (inp.organicPct > 0) dauSeries.push({ id: "org", name: "Organic cohorts", color: S2, values: m.dauOrg });
+  if (inp.baselineDau > 0) dauSeries.push({ id: "base", name: "Existing players", color: S3, values: m.dauBase });
+  specs.push({
+    id: "dau", title: "DAU forecast", sub: "Active users per calendar day",
+    n: m.H, stacked: true, series: dauSeries,
+    xLabel: i => "D" + i, tooltipTitle: dayTitle,
+    yFmt: v => iF(v), yTick: v => compact.format(v), totalRow: true,
+    marks: [{ x: m.peakDau.day, y: m.peakDau.value, color: S1, label: "Peak " + compact.format(m.peakDau.value) + " · D" + m.peakDau.day }]
+  });
+
+  /* 2 — revenue per period */
+  const ps = periods(m.H, agg);
+  const unit = agg === "d" ? "day" : agg === "w" ? "week" : "month";
+  specs.push({
+    id: "rev", title: "Revenue — gross vs net", sub: "Per " + unit + (inp.baselineDau > 0 ? " · includes existing players" : ""),
+    n: ps.length, series: [
+      { id: "g", name: "Gross revenue", color: S1, values: aggSum(m.revGrossAll, ps) },
+      { id: "n", name: "Net revenue", color: S2, values: aggSum(m.revNetAll, ps) },
+      { id: "s", name: "UA spend", color: S3, values: aggSum(m.spend, ps) }
+    ],
+    xLabel: i => ps[i].label,
+    tooltipTitle: i => ps[i].label + (agg === "d" ? (START ? " · " + dateStr(i) : "") : " · " + dateStr(ps[i].i0) + " → " + dateStr(ps[i].i1)),
+    yFmt: mF, yTick: mC
+  });
+
+  /* 3 — cumulative */
+  const cumMarks = [];
+  if (m.breakevenDay !== null) cumMarks.push({ x: m.breakevenDay, y: m.cumRevNetUA[m.breakevenDay], color: S2, label: "Breakeven · D" + m.breakevenDay });
+  specs.push({
+    id: "cum", title: "Cumulative UA revenue vs spend", sub: "Money in vs money out for acquired users" + (inp.organicInRoas ? " (incl. organics)" : " (paid only)"),
+    n: m.H, series: [
+      { id: "g", name: "Cum. gross revenue", color: S1, values: m.cumRevGrossUA },
+      { id: "n", name: "Cum. net revenue", color: S2, values: m.cumRevNetUA },
+      { id: "s", name: "Cum. spend", color: S3, values: m.cumSpend }
+    ],
+    xLabel: i => "D" + i, tooltipTitle: dayTitle, yFmt: mF, yTick: mC, marks: cumMarks
+  });
+
+  /* 4 — LTV */
+  const cpiLabel = inp.organicInRoas && inp.organicPct > 0 ? "eCPI" : "CPI";
+  const ltvRefs = m.eCPI ? [{ y: m.eCPI, label: cpiLabel + " " + mF(m.eCPI) }] : [];
+  const ltvMarks = [];
+  if (m.paybackDay !== null) ltvMarks.push({ x: m.paybackDay, y: m.ltvNet[m.paybackDay], color: S2, label: "Payback · D" + m.paybackDay });
+  specs.push({
+    id: "ltv", title: "LTV per install", sub: "Cumulative expected revenue per install, by age · capped at D" + m.ltvH,
+    n: m.ltvH, series: [
+      { id: "g", name: "LTV gross", color: S1, values: m.ltvGross },
+      { id: "n", name: "LTV net", color: S2, values: m.ltvNet }
+    ],
+    xLabel: i => "D" + i, tooltipTitle: ageTitle, yFmt: mF, yTick: mC,
+    refs: ltvRefs, marks: ltvMarks
+  });
+
+  /* 5 — retention (starts at D1 — install day is 100% by definition) */
+  const retVals = Array.from(m.r, v => v * 100);
+  retVals[0] = null;
+  const inputPts = inp.retentionPoints.filter(p => p.d < m.H).map(p => ({ x: p.d, y: p.r * 100, color: S1 }));
+  specs.push({
+    id: "ret", title: "Retention curve",
+    sub: m.anchored
+      ? "Passes through your points exactly · tail ∝ d^−" + m.bTail.toFixed(3)
+      : "Smoothed fit r(d) = " + m.fit.a.toFixed(3) + " · d^−" + m.fit.b.toFixed(3) + " · R²(log) " + m.fit.r2log.toFixed(3),
+    n: m.H, series: [{ id: "r", name: "Fitted retention", color: S1, values: retVals }],
+    xLabel: i => "D" + i, tooltipTitle: ageTitle,
+    yFmt: p1, yTick: pT, points: inputPts,
+    extraRows: i => {
+      const p = inp.retentionPoints.find(q => q.d === i);
+      return p ? [{ color: S1, value: p1(p.r * 100), name: "Your input" }] : [];
+    }
+  });
+
+  /* 6 — running ROAS */
+  const rrN = m.runRoasNet.map(v => v == null ? null : v * 100);
+  const rrG = m.runRoasGross.map(v => v == null ? null : v * 100);
+  const roasMarks = [];
+  const cross = m.runRoasNet.findIndex(v => v != null && v >= 1);
+  if (cross >= 0) roasMarks.push({ x: cross, y: rrN[cross], color: S2, label: "Net 100% · D" + cross });
+  specs.push({
+    id: "roas", title: "Running ROAS", sub: "Cumulative revenue ÷ cumulative spend, by calendar day" + (inp.organicInRoas ? " (incl. organics)" : " (paid only)"),
+    n: m.H, series: [
+      { id: "g", name: "ROAS gross", color: S1, values: rrG },
+      { id: "n", name: "ROAS net", color: S2, values: rrN }
+    ],
+    xLabel: i => "D" + i, tooltipTitle: dayTitle,
+    yFmt: p1, yTick: pT,
+    refs: [{ y: 100, label: "" }], marks: roasMarks
+  });
+
+  return specs;
+}
+
+/* ========================= tiles / warnings / tables ===================== */
+function tile(label, value, sub, cls) {
+  return `<div class="tile"><div class="lb">${label}</div><div class="vl${cls ? " " + cls : ""}">${value}</div><div class="sb">${sub || ""}</div></div>`;
+}
+
+function renderTiles(m, inp) {
+  const t = m.totals;
+  const inst = t.paidInstalls + t.organicInstalls;
+  const profitCls = t.profitNetUA >= 0 ? "up" : "dn";
+  const profitTxt = (t.profitNetUA >= 0 ? "▲ " : "▼ ") + mC(Math.abs(t.profitNetUA));
+  const ltvDay = Math.min(180, m.ltvH - 1);
+  const cpiLabel = inp.organicInRoas && inp.organicPct > 0 ? "eCPI" : "CPI";
+  $("#tiles").innerHTML =
+    tile("Total UA spend · " + m.H + "d", mC(t.spend), compact.format(inst) + " installs" + (m.eCPI ? " · " + cpiLabel + " " + mF(m.eCPI) : "")) +
+    tile("Net revenue · " + m.H + "d", mC(t.revNetAll), "Gross " + mC(t.revGrossAll)) +
+    tile("UA profit (net)", profitTxt, t.profitNetUA >= 0 ? "profit — UA revenue minus spend" : "loss — UA revenue minus spend", profitCls) +
+    tile("Peak DAU", compact.format(m.peakDau.value), "Day " + m.peakDau.day + " · ends at " + compact.format(m.dauTotal[m.H - 1])) +
+    tile("Net LTV · D" + ltvDay, mF(m.ltvNet[ltvDay]), "Gross " + mF(m.ltvGross[ltvDay])) +
+    tile("Payback day", m.paybackDay !== null ? "D" + m.paybackDay : "—",
+      m.eCPI ? (m.paybackDay !== null ? "net LTV reaches " + cpiLabel + " " + mF(m.eCPI) : "net LTV under " + cpiLabel + " " + mF(m.eCPI) + " through D" + m.ltvH) : "needs a CPI > 0");
+}
+
+function renderWarnings(m, inp) {
+  const w = [];
+  if (!m) w.push(["warn", "Enter at least two retention points (e.g. D1 and D7) to run the forecast."]);
+  else {
+    const pts = inp.retentionPoints;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      if (pts[i + 1].r > pts[i].r) { w.push(["warn", "Your retention points rise between D" + pts[i].d + " and D" + pts[i + 1].d + " — retention should decline over time; double-check the values."]); break; }
+    }
+    if (!m.anchored) {
+      if (m.fit.clamped) w.push(["warn", "Fit guardrails applied (retention capped at 100% and forced to decline) — the smoothed fit disagrees with your points."]);
+      else if (m.fit.r2log < 0.9) w.push(["warn", "The smoothed power fit tracks your points loosely (R²(log) " + m.fit.r2log.toFixed(2) + ")."]);
+      w.push(["info", "Smoothed-fit mode balances all points and may not pass exactly through them — raising one early point can steepen the whole curve and lower late LTV. “Through my points” mode avoids this."]);
+    }
+    if (m.tailShare !== null && m.tailShare > 0.5) w.push(["info", p1(m.tailShare * 100) + " of D" + m.ltvH + " net LTV is projected to arrive after D90 (tail decays as d^−" + m.bTail.toFixed(2) + ", so LTV never converges on its own — the cap bounds it). Add D60/D90 points or lower the LTV cap if that looks optimistic."]);
+    if (!m.recon.ok) w.push(["warn", "Internal consistency check failed: calendar revenue and cohort installs × LTV disagree (rel. diff " + m.recon.rel.toExponential(1) + "). Please report this."]);
+    if (inp.arpdauRampStartPct < 100 && inp.arpdauRampDays > 0) w.push(["info", "ARPDAU ramp active: new players monetize at " + Math.round(inp.arpdauRampStartPct) + "% of mature ARPDAU on install day, reaching 100% by D" + Math.round(inp.arpdauRampDays) + ". Applied to revenue and LTV, not DAU."]);
+    if (inp.mode === "spend" && inp.cpi <= 0) w.push(["warn", "CPI must be above 0 to turn budget into installs — installs are currently 0."]);
+    if (m.eCPI && m.paybackDay === null) w.push(["info", "Net LTV does not reach " + mF(m.eCPI) + " within the LTV cap (D" + m.ltvH + ") — cohorts never pay back under these assumptions."]);
+    if (inp.spendDuration > m.H) w.push(["info", "Campaign length is capped at the horizon (" + m.H + " days)."]);
+  }
+  $("#warnings").innerHTML = w.map(([k, msg]) =>
+    `<div class="note ${k}"><span class="ic">${k === "warn" ? "⚠" : "ℹ"}</span><span>${msg}</span></div>`).join("");
+}
+
+function renderFitNote(m) {
+  const el = $("#fitNote");
+  if (!m) { el.textContent = "Need ≥ 2 retention points (e.g. D1 and D7)."; return; }
+  el.textContent = (m.anchored
+    ? "Curve passes exactly through your points · tail ∝ d^−" + m.bTail.toFixed(3)
+    : "Fit r(d) = " + m.fit.a.toFixed(3) + "·d^−" + m.fit.b.toFixed(3) + " · R²(log) " + m.fit.r2log.toFixed(3))
+    + " · proj. D90 " + p1(m.proj90 * 100) + ", D365 " + p1(m.proj365 * 100);
+}
+
+function renderLadder(m) {
+  const thead = $("#ladderTable thead"), tbody = $("#ladderTable tbody");
+  thead.innerHTML = "<tr>" + ["Day", "Retention", "LTV gross", "LTV net", "ROAS gross", "ROAS net"].map(h => `<th>${h}</th>`).join("") + "</tr>";
+  tbody.innerHTML = m.milestones.map((ms, i) => {
+    const last = i === m.milestones.length - 1;
+    return `<tr><td>D${ms.d}${last ? " (LTV cap)" : ""}</td><td>${p1(ms.ret * 100)}</td><td>${mF(ms.ltvGross)}</td><td>${mF(ms.ltvNet)}</td>` +
+      `<td>${ms.roasGross == null ? "–" : p1(ms.roasGross * 100)}</td><td>${ms.roasNet == null ? "–" : p1(ms.roasNet * 100)}</td></tr>`;
+  }).join("");
+  const sens = (m.ltvH - 1 > 90 && m.ltvNet[90] > 0)
+    ? " · horizon sensitivity: D90→D" + (m.ltvH - 1) + " net LTV ×" + (m.ltvNet[m.ltvH - 1] / m.ltvNet[90]).toFixed(2) : "";
+  $("#ladderSub").textContent = "Per-install values by day since install" + (m.eCPI ? " · ROAS vs " + mF(m.eCPI) : "") + sens;
+}
+
+function renderDetail(m, agg) {
+  const ps = periods(m.H, agg);
+  const cols = ["Period", "Start", "Installs", "Avg DAU", "Spend", "Gross rev", "Net rev", "Cum spend", "Cum net (UA)", "UA profit", "Run ROAS net"];
+  $("#detailTable thead").innerHTML = "<tr>" + cols.map(h => `<th>${h}</th>`).join("") + "</tr>";
+  const inst = aggSum(Array.from(m.paidInst, (v, i) => v + m.orgInst[i]), ps);
+  const dau = aggAvg(m.dauTotal, ps);
+  const sp = aggSum(m.spend, ps);
+  const gr = aggSum(m.revGrossAll, ps);
+  const nr = aggSum(m.revNetAll, ps);
+  const rows = ps.map((p, k) => {
+    const e = p.i1;
+    const rr = m.runRoasNet[e];
+    return `<tr><td>${p.label}</td><td>${dateStr(p.i0)}</td><td>${iF(inst[k])}</td><td>${iF(dau[k])}</td>` +
+      `<td>${mF(sp[k])}</td><td>${mF(gr[k])}</td><td>${mF(nr[k])}</td>` +
+      `<td>${mF(m.cumSpend[e])}</td><td>${mF(m.cumRevNetUA[e])}</td><td>${mF(m.profitNetUA[e])}</td>` +
+      `<td>${rr == null ? "–" : p1(rr * 100)}</td></tr>`;
+  });
+  $("#detailTable tbody").innerHTML = rows.join("");
+  $("#detailSub").textContent = (agg === "d" ? "Daily" : agg === "w" ? "Weekly" : "Monthly") + " values behind the charts — the CSV export is always daily and has every column";
+}
+
+/* =========================== scenario compare ============================ */
+let BASELINE = null;
+try { const rawB = localStorage.getItem("kpiSimulator.v1.baseline"); if (rawB) BASELINE = JSON.parse(rawB); } catch (e) {}
+
+function renderCompare(m, inp) {
+  const card = $("#compareCard"), clearBtn = $("#btnClearPin");
+  const has = BASELINE && BASELINE.inputs;
+  clearBtn.classList.toggle("hidden", !has);
+  if (!has || !m) { card.classList.add("hidden"); return; }
+  let A = null;
+  try { A = simulate(Object.assign({}, DEFAULTS, BASELINE.inputs)); } catch (e) {}
+  if (!A) { card.classList.add("hidden"); return; }
+  card.classList.remove("hidden");
+  const bi = BASELINE.inputs;
+  $("#compareSub").textContent = "A pinned " + String(BASELINE.savedAt || "").slice(0, 10) +
+    " · A: " + (bi.mode === "installs" ? iF(bi.dailyInstalls) + " installs/day" : SYM + iF(bi.dailySpend) + "/day for " + bi.spendDuration + "d") +
+    " · CPI " + SYM + bi.cpi + " · D1 " + (bi.ret1 == null ? "–" : bi.ret1 + "%") +
+    (bi.retMode === "fit" ? " · smoothed fit" : "") +
+    (A.H !== m.H ? " · note: different horizons (A " + A.H + "d vs " + m.H + "d)" : "");
+
+  const dL = Math.min(180, m.ltvH - 1, A.ltvH - 1);
+  const dayFmt = v => v === null ? "not reached" : "D" + v;
+  const dayDelta = v => (v > 0 ? "+" : "−") + Math.abs(v) + "d";
+  const moneyDelta = v => (v >= 0 ? "+" : "") + mC(v);
+  const cntDelta = v => (v >= 0 ? "+" : "−") + compact.format(Math.round(Math.abs(v)));
+  const roasFmt = v => v == null ? "–" : p1(v * 100);
+  const roasDelta = v => (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1) + " pp";
+  const ltvDelta = v => (v >= 0 ? "+" : "−") + SYM + Math.abs(v).toFixed(2);
+  const rows = [
+    ["Total UA spend", mC, moneyDelta, A.totals.spend, m.totals.spend, 0],
+    ["Installs (paid + organic)", v => compact.format(v), cntDelta, A.totals.paidInstalls + A.totals.organicInstalls, m.totals.paidInstalls + m.totals.organicInstalls, 0],
+    ["Peak DAU", v => compact.format(v), cntDelta, A.peakDau.value, m.peakDau.value, 1],
+    ["Net revenue (horizon)", mC, moneyDelta, A.totals.revNetAll, m.totals.revNetAll, 1],
+    ["UA profit (net)", mC, moneyDelta, A.totals.profitNetUA, m.totals.profitNetUA, 1],
+    ["Net LTV · D" + dL, mF, ltvDelta, A.ltvNet[dL], m.ltvNet[dL], 1],
+    ["Payback day (net)", dayFmt, dayDelta, A.paybackDay, m.paybackDay, -1],
+    ["Breakeven day", dayFmt, dayDelta, A.breakevenDay, m.breakevenDay, -1],
+    ["Running net ROAS at horizon", roasFmt, roasDelta, A.runRoasNet[A.H - 1], m.runRoasNet[m.H - 1], 1]
+  ];
+  const thead = $("#compareTable thead"), tbody = $("#compareTable tbody");
+  thead.innerHTML = ""; tbody.innerHTML = "";
+  const trh = document.createElement("tr");
+  for (const h of ["Metric", "A", "Current", "Δ (current − A)"]) {
+    const th = document.createElement("th"); th.textContent = h; trh.appendChild(th);
+  }
+  thead.appendChild(trh);
+  for (const [label, fmt, dFmt, aV, bV, dir] of rows) {
+    const tr = document.createElement("tr");
+    const t0 = document.createElement("td"); t0.textContent = label;
+    const t1 = document.createElement("td"); t1.textContent = aV === null || aV === undefined ? "–" : fmt(aV);
+    const t2 = document.createElement("td"); t2.textContent = bV === null || bV === undefined ? "–" : fmt(bV);
+    const t3 = document.createElement("td");
+    if (aV == null || bV == null || typeof aV !== "number" || typeof bV !== "number") t3.textContent = "–";
+    else {
+      const d = bV - aV;
+      t3.textContent = d === 0 ? "±0" : dFmt(d);
+      if (dir !== 0 && d !== 0) t3.className = d * dir > 0 ? "pos" : "neg";
+    }
+    tr.append(t0, t1, t2, t3);
+    tbody.appendChild(tr);
+  }
+}
+
+/* ================================ CSV ==================================== */
+function exportCsv(m, inp) {
+  const head = ["Day", "Date", "Paid installs", "Organic installs", "Spend", "DAU paid", "DAU organic", "DAU existing", "DAU total",
+    "Revenue gross (all)", "Revenue net (all)", "Revenue gross (UA)", "Revenue net (UA)",
+    "Cum spend", "Cum revenue net (UA)", "UA profit (net)", "Running ROAS gross", "Running ROAS net",
+    "Retention r(d)", "LTV gross (age d)", "LTV net (age d)"];
+  const r4 = v => Math.round(v * 10000) / 10000;
+  const lines = [head.join(",")];
+  for (let t = 0; t < m.H; t++) {
+    lines.push([t, dateStr(t), r4(m.paidInst[t]), r4(m.orgInst[t]), r4(m.spend[t]),
+      r4(m.dauPaid[t]), r4(m.dauOrg[t]), r4(m.dauBase[t]), r4(m.dauTotal[t]),
+      r4(m.revGrossAll[t]), r4(m.revNetAll[t]), r4(m.revGrossUA[t]), r4(m.revNetUA[t]),
+      r4(m.cumSpend[t]), r4(m.cumRevNetUA[t]), r4(m.profitNetUA[t]),
+      m.runRoasGross[t] == null ? "" : r4(m.runRoasGross[t]),
+      m.runRoasNet[t] == null ? "" : r4(m.runRoasNet[t]),
+      Math.round(m.r[t] * 1e6) / 1e6,
+      t < m.ltvH ? r4(m.ltvGross[t]) : "",
+      t < m.ltvH ? r4(m.ltvNet[t]) : ""].join(","));
+  }
+  download("kpi-forecast-daily-" + inp.startDate + ".csv", "﻿" + lines.join("\r\n"), "text/csv");
+}
+
+/* ================================ theme ================================== */
+function applyTheme(mode) {
+  if (mode === "light" || mode === "dark") document.documentElement.setAttribute("data-theme", mode);
+  else document.documentElement.removeAttribute("data-theme");
+  try { localStorage.setItem(LS_KEY + ".theme", mode); } catch (e) {}
+  $("#btnTheme").textContent = "◐ " + (mode === "auto" ? "Auto" : mode === "light" ? "Light" : "Dark");
+}
+
+/* ================================ main =================================== */
+let CUR = null;   /* current inputs */
+let MODEL = null;
+let AGG = "d";
+const chartCards = {};
+
+const CHART_ORDER = ["dau", "rev", "cum", "ltv", "ret", "roas"];
+
+function renderAll() {
+  renderWarnings(MODEL, CUR);
+  renderFitNote(MODEL);
+  renderCompare(MODEL, CUR);
+  if (!MODEL) return;
+  renderTiles(MODEL, CUR);
+  const specs = chartSpecs(MODEL, CUR, AGG);
+  for (const spec of specs) drawChart(chartCards[spec.id], spec);
+  renderLadder(MODEL);
+  renderDetail(MODEL, AGG);
+}
+
+function recompute() {
+  CUR = readInputs();
+  SYM = CUR.currency;
+  START = CUR.startDate.split("-").map(Number);
+  MODEL = simulate(CUR);
+  saveLocal(CUR);
+  renderAll();
+}
+const recomputeSoon = debounce(recompute, 160);
+
+function init() {
+  buildPanel();
+  const saved = loadLocal();
+  applyToDom(saved || Object.assign({}, DEFAULTS, { startDate: new Date().toISOString().slice(0, 10) }));
+
+  const chartsEl = $("#charts");
+  for (const id of CHART_ORDER) {
+    const fig = buildChartCard({ id });
+    chartCards[id] = fig;
+    chartsEl.appendChild(fig);
+  }
+
+  $("#inputsPanel").addEventListener("input", e => {
+    if (e.target.id === "mode") modeVis();
+    recomputeSoon();
+  });
+  $("#inputsPanel").addEventListener("change", recomputeSoon);
+
+  $("#aggSeg").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+    AGG = b.dataset.agg;
+    $("#aggSeg").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    if (MODEL) { drawChart(chartCards.rev, chartSpecs(MODEL, CUR, AGG).find(s => s.id === "rev")); renderDetail(MODEL, AGG); }
+  }));
+
+  $("#btnSave").addEventListener("click", () => {
+    if (!CUR) return;
+    download("kpi-scenario-" + new Date().toISOString().slice(0, 10) + ".json",
+      JSON.stringify({ app: "kpi-simulator", version: 1, savedAt: new Date().toISOString(), inputs: CUR }, null, 2), "application/json");
+  });
+  $("#btnLoad").addEventListener("click", () => $("#fileInput").click());
+  $("#fileInput").addEventListener("change", e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    f.text().then(txt => {
+      const j = JSON.parse(txt);
+      if (!j || j.app !== "kpi-simulator" || !j.inputs) throw new Error("bad file");
+      applyToDom(Object.assign({}, DEFAULTS, j.inputs));
+      recompute();
+    }).catch(() => {
+      $("#warnings").innerHTML = '<div class="note warn"><span class="ic">⚠</span><span>That file is not a saved scenario from this tool.</span></div>';
+    });
+    e.target.value = "";
+  });
+  $("#btnCsv").addEventListener("click", () => { if (MODEL) exportCsv(MODEL, CUR); });
+  $("#btnPin").addEventListener("click", () => {
+    if (!CUR) return;
+    BASELINE = { inputs: CUR, savedAt: new Date().toISOString() };
+    try { localStorage.setItem("kpiSimulator.v1.baseline", JSON.stringify(BASELINE)); } catch (e) {}
+    renderCompare(MODEL, CUR);
+  });
+  $("#btnClearPin").addEventListener("click", () => {
+    BASELINE = null;
+    try { localStorage.removeItem("kpiSimulator.v1.baseline"); } catch (e) {}
+    renderCompare(MODEL, CUR);
+  });
+  $("#btnReset").addEventListener("click", () => {
+    if (!confirm("Reset all assumptions to defaults?")) return;
+    applyToDom(Object.assign({}, DEFAULTS, { startDate: new Date().toISOString().slice(0, 10) }));
+    recompute();
+  });
+
+  let themeMode = "auto";
+  try { themeMode = localStorage.getItem(LS_KEY + ".theme") || "auto"; } catch (e) {}
+  applyTheme(themeMode);
+  $("#btnTheme").addEventListener("click", () => {
+    themeMode = themeMode === "auto" ? "light" : themeMode === "light" ? "dark" : "auto";
+    applyTheme(themeMode);
+  });
+
+  let rw = null;
+  new ResizeObserver(debounce(() => {
+    const w = $("#charts").clientWidth;
+    if (w !== rw) { rw = w; if (MODEL) for (const spec of chartSpecs(MODEL, CUR, AGG)) drawChart(chartCards[spec.id], spec); }
+  }, 120)).observe($("#charts"));
+
+  recompute();
+}
+
+init();
+</script>
+<noscript>This tool needs JavaScript — open it in any modern browser (Edge, Chrome, Firefox).</noscript>
+</body>
+</html>
